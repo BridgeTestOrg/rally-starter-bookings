@@ -3,11 +3,17 @@ name: CI
 on:
   push:
     branches: [main]
+  # No branch filter: this is what makes pull requests into epic/** branches run CI.
   pull_request:
 
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        tz: [UTC, Pacific/Kiritimati]
+    env:
+      TZ: ${{ matrix.tz }}
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6

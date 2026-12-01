@@ -4,6 +4,7 @@ node_modules/
 *.db-shm
 .env*
 .DS_Store
+rally-brief/
 .mcp.json
 .bridge/install-state.json
 .bridge/bridge-permissions.json
