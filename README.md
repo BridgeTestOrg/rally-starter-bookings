@@ -92,4 +92,22 @@ Documented when this endpoint ships.
 
 ## Daily report
 
-Documented when this endpoint ships.
+`GET /reports/daily?date=YYYY-MM-DD` returns active and cancelled booking counts per city for that date. It needs the admin token:
+
+```bash
+curl -H "Authorization: Bearer $RALLY_ADMIN_TOKEN" "http://localhost:3000/reports/daily?date=2026-03-08"
+```
+
+```json
+{ "date": "2026-03-08",
+  "cities": [
+    { "city": "Highlands Ranch", "active": 1, "cancelled": 1 },
+    { "city": "Hoboken", "active": 1, "cancelled": 0 },
+    { "city": "Santa Monica", "active": 2, "cancelled": 0 }
+  ] }
+```
+
+- A booking counts on a date when its slot starts on that date in its own court's time zone, not on its UTC date and not on the machine's date. For example, a Santa Monica slot at `2026-03-09T04:00:00Z` (21:00 on March 8 in Los Angeles) counts on `2026-03-08`.
+- Counts use each booking's current status: a cancelled booking counts under `cancelled`, and a new booking for the same slot counts separately under `active`.
+- Every city in the courts file appears, with zeros when it has no bookings, ordered by plain code-unit comparison of the city name. Bookings for a court id that is not in the courts file are ignored.
+- Without `Authorization: Bearer <RALLY_ADMIN_TOKEN>`: `401` `{ "error": "unauthorized" }`, checked before the date. A missing, malformed or impossible date (anything `YYYY-MM-DD` that is not a real calendar date from `0000-01-01` to `9999-12-31`): `400` `{ "error": "invalid_date" }`.

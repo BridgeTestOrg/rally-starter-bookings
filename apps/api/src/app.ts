@@ -6,6 +6,7 @@ import { loadCourts } from "./courts.ts";
 import { openDatabase } from "./db.ts";
 import { registerErrorHandling } from "./errors.ts";
 import { courtRoutes } from "./routes/courts.ts";
+import { reportRoutes } from "./routes/reports.ts";
 
 export type AppOptions = {
   dbPath: string;
@@ -50,7 +51,7 @@ export function buildApp(config: AppOptions): FastifyInstance {
 
     // RBK-4 bookings: app.register(bookingRoutes);
 
-    // RBK-5 reports: app.register(reportRoutes);
+    app.register(reportRoutes);
 
     return app;
   } catch (error) {
