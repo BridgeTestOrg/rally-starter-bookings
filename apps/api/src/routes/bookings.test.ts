@@ -628,3 +628,98 @@ describe("AC-11: storage contract", () => {
     expect(row).toEqual({ name: body.name, email: body.email });
   });
 });
+
+describe("transport edges", () => {
+  /** Sends raw header pairs over real HTTP, so repeated headers stay separate lines. */
+  async function rawPost(instance: FastifyInstance, headerPairs: string[], body: string) {
+    const address =
+      instance.server.listening
+        ? `http://127.0.0.1:${(instance.server.address() as { port: number }).port}`
+        : await instance.listen({ port: 0, host: "127.0.0.1" });
+    const { request } = await import("node:http");
+    // Raw header arrays get no automatic Host or framing header, so send both.
+    const host = new URL(address).host;
+    const headers = ["Host", host, ...headerPairs, "Content-Length", String(Buffer.byteLength(body))];
+    return new Promise<{ status: number; text: string }>((resolvePromise, reject) => {
+      const req = request(`${address}/bookings`, { method: "POST", headers }, (res) => {
+        let text = "";
+        res.on("data", (chunk) => (text += String(chunk)));
+        res.on("end", () => resolvePromise({ status: res.statusCode ?? 0, text }));
+      });
+      req.on("error", reject);
+      req.end(body);
+    });
+  }
+
+  test("two separate Idempotency-Key header lines give 400 even when each is valid", async () => {
+    const instance = app();
+    const body = JSON.stringify(SAM);
+    const response = await rawPost(
+      instance,
+      [
+        "Authorization", `Bearer ${TOKEN}`,
+        "Content-Type", "application/json",
+        "Idempotency-Key", "a",
+        "idempotency-key", "b",
+      ],
+      body,
+    );
+    expect(response.status).toBe(400);
+    expect(JSON.parse(response.text)).toEqual({ error: "missing_idempotency_key" });
+    expect(count("idempotency_keys")).toBe(0);
+
+    // Control: the same raw transport with one key line books normally.
+    const single = await rawPost(
+      instance,
+      ["Authorization", `Bearer ${TOKEN}`, "Content-Type", "application/json", "Idempotency-Key", "a"],
+      body,
+    );
+    expect(single.status).toBe(201);
+  });
+
+  test("an oversized body gives 400 invalid_body on both routes", async () => {
+    const instance = app();
+    const id = ((await book(instance, "k1", SAM)).json() as { bookingId: string }).bookingId;
+    const huge = JSON.stringify({ ...SAM, name: "x".repeat(1_100_000) });
+    const tooBig = await book(instance, "k-big", undefined, {
+      headers: { "content-type": "application/json" },
+      payload: huge,
+    });
+    expect(tooBig.statusCode).toBe(400);
+    expect(tooBig.json()).toEqual({ error: "invalid_body" });
+    const cancelBig = await cancel(instance, id, {
+      headers: { "content-type": "application/json" },
+      payload: huge,
+    });
+    expect(cancelBig.statusCode).toBe(400);
+    expect(cancelBig.json()).toEqual({ error: "invalid_body" });
+    expect(count("idempotency_keys")).toBe(1);
+    const status = sql().prepare("SELECT status FROM bookings WHERE id = ?").get(id) as { status: string };
+    expect(status.status).toBe("active");
+  });
+
+  test(
+    "a lock held past the busy timeout gives 500 internal_error and leaves the key unused",
+    async () => {
+      const instance = app();
+      await instance.ready();
+      const blocker = sql();
+      blocker.exec("PRAGMA busy_timeout = 0");
+      blocker.exec("BEGIN IMMEDIATE");
+      let blocked;
+      try {
+        blocked = await book(instance, "k-lock", SAM);
+      } finally {
+        blocker.exec("ROLLBACK");
+      }
+      expect(blocked.statusCode).toBe(500);
+      expect(blocked.json()).toEqual({ error: "internal_error" });
+      expect(count("idempotency_keys")).toBe(0);
+      expect(count("bookings")).toBe(0);
+
+      const retry = await book(instance, "k-lock", SAM);
+      expect(retry.statusCode).toBe(201);
+    },
+    20_000,
+  );
+});
