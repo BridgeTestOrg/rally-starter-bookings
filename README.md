@@ -84,7 +84,40 @@ A booking decision and its idempotency record are written in one synchronous `BE
 
 ## Availability
 
-Documented when this endpoint ships.
+`GET /courts/{courtId}/availability?date=YYYY-MM-DD` (no authentication) returns one court's slots on one date. The date is the court's **local** calendar date, in its own `timeZone`.
+
+```json
+{
+  "courtId": "northridge-park",
+  "date": "2026-03-08",
+  "timeZone": "America/Denver",
+  "closed": false,
+  "slots": [
+    { "slotStartUtc": "2026-03-08T13:00:00Z", "slotEndUtc": "2026-03-08T14:00:00Z",
+      "startLocal": "2026-03-08T07:00:00-06:00", "available": true }
+  ]
+}
+```
+
+The response keys are always in this order: `courtId`, `date`, `timeZone`, `closed`, `slots`; each slot is `{ slotStartUtc, slotEndUtc, startLocal, available }`, in ascending UTC order. `slotStartUtc` and `slotEndUtc` are `YYYY-MM-DDTHH:MM:SSZ`. `startLocal` is the court-local start with its UTC offset (`±HH:MM`, never `Z`), so the example above is 07:00 in Denver on the spring-forward day, at UTC-6.
+
+Slot rules, all in the court's local time:
+
+- A slot starts on the local hour and lasts 60 elapsed minutes.
+- It starts at or after `opens` and strictly before `closes`, and it ends at or before `closes` on the same local date. When `closes` is `24:00`, a slot may end at local midnight at the start of the next date. A court open `07:30`–`21:30` therefore has slots from 08:00 to 20:00.
+- On a closure date, `closed` is `true` and `slots` is `[]`.
+- Spring forward: a local start time that does not exist is skipped (an all-day Denver court has 23 slots on 2026-03-08, and 01:00 is followed by 03:00).
+- Fall back: a repeated local hour gives two slots with different UTC times and different offsets (an all-day Denver court has 25 slots on 2026-11-01, including `01:00:00-06:00` at `07:00:00Z` and `01:00:00-07:00` at `08:00:00Z`).
+- Slots are found by checking UTC instants in 15-minute steps around the date. This assumes every UTC offset of the court's zone on that date is a whole multiple of 15 minutes, which is true of every current time zone.
+
+A slot is `available: false` when it has an active booking (a cancelled booking does not count) or when it starts strictly before the current time (`RALLY_NOW` when set). A slot that starts exactly at the current time is still available.
+
+Successful responses send `Cache-Control: no-store`. Availability is a **point-in-time view, not a reservation**: a slot shown as available can be booked by someone else before you book it.
+
+Errors:
+
+- `404 { "error": "court_not_found" }` for an unknown court. This is checked first, so an unknown court gives `404` even with a bad date.
+- `400 { "error": "invalid_date" }` when `date` is missing, empty, repeated, not exactly `YYYY-MM-DD`, or not a real calendar date (for example `2026-02-30`).
 
 ## Bookings
 

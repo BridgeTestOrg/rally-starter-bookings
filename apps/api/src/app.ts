@@ -47,7 +47,7 @@ export function buildApp(config: AppOptions): FastifyInstance {
     app.get("/health", async () => ({ status: "ok" }));
     app.register(courtRoutes);
 
-    // RBK-3 availability: app.register(availabilityRoutes);
+    app.register(import("./routes/availability.ts"));
 
     // RBK-4 bookings: app.register(bookingRoutes);
 

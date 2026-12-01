@@ -5,7 +5,7 @@ export type City = (typeof CITIES)[number];
 export * from "./courts.ts";
 export * from "./time.ts";
 
-// RBK-3 slots export
+export * from "./slots.ts";
 
 export * from "./report.ts";
 

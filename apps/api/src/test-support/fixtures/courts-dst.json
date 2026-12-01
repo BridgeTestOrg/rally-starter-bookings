@@ -1,0 +1,7 @@
+{
+  "courts": [
+    {"id": "allday-denver", "name": "All Day Denver", "city": "Highlands Ranch", "timeZone": "America/Denver", "lights": true, "parking": true, "opens": "00:00", "closes": "24:00", "closures": []},
+    {"id": "halfhour-denver", "name": "Half Hour Denver", "city": "Highlands Ranch", "timeZone": "America/Denver", "lights": true, "parking": false, "opens": "07:30", "closes": "21:30", "closures": []},
+    {"id": "closure-la", "name": "Closure LA", "city": "Santa Monica", "timeZone": "America/Los_Angeles", "lights": false, "parking": true, "opens": "07:00", "closes": "22:00", "closures": ["2026-11-21"]}
+  ]
+}
