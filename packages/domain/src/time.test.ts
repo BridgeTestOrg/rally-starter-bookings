@@ -54,12 +54,20 @@ describe("localDateOf", () => {
 
 describe("localParts", () => {
   test("returns wall-clock fields and the offset", () => {
-    expect(localParts(new Date("2026-03-08T13:00:00Z"), "America/Denver")).toEqual({
+    // 2026-03-08 is Denver's spring-forward day: 02:00 MST becomes 03:00 MDT at 09:00Z.
+    expect(localParts(new Date("2026-03-08T08:00:00Z"), "America/Denver")).toEqual({
       date: "2026-03-08",
-      hour: 6,
+      hour: 1,
       minute: 0,
       second: 0,
       offset: "-07:00",
+    });
+    expect(localParts(new Date("2026-03-08T13:00:00Z"), "America/Denver")).toEqual({
+      date: "2026-03-08",
+      hour: 7,
+      minute: 0,
+      second: 0,
+      offset: "-06:00",
     });
     expect(localParts(new Date("2026-03-08T16:30:15Z"), "America/Denver")).toEqual({
       date: "2026-03-08",

@@ -17,7 +17,7 @@ const RFC3339 =
 export function fixedClock(isoInstant: string): Clock {
   const match = RFC3339.exec(isoInstant);
   if (match === null) {
-    throw new Error("must be an RFC 3339 instant like 2026-03-08T10:00:00-06:00");
+    throw new Error("must be an RFC 3339 instant YYYY-MM-DDTHH:MM:SS[.fff](Z|±HH:MM)");
   }
   const [, date, hour, minute, second, offsetHour, offsetMinute] = match;
   if (parseLocalDate(date) === null) throw new Error("has an impossible calendar date");
