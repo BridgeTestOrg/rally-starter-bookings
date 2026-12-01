@@ -26,7 +26,7 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-/** Spawns `node src/server.ts` in apps/api, with DATABASE_URL removed. */
+/** Spawns `node src/server.ts` in apps/api, without any Postgres connection URL. */
 function spawnServer(settings: ServerSettings): ChildProcess {
   const env: NodeJS.ProcessEnv = { ...process.env };
   for (const [name, value] of Object.entries(settings)) {

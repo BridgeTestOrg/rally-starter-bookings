@@ -14,7 +14,7 @@ const DECIMAL = /^\d+$/;
 
 /**
  * Reads all five settings once, at startup. Throws an error naming the
- * setting when one is invalid. `DATABASE_URL` is never read.
+ * setting when one is invalid. No other environment variable is read.
  */
 export function loadConfig(env: NodeJS.ProcessEnv): AppConfig {
   return {

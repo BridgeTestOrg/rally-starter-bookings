@@ -88,14 +88,18 @@ describe("loadConfig", () => {
     expect(now().getTime()).toBeGreaterThan(first);
   });
 
-  test("never reads DATABASE_URL", () => {
+  test("reads exactly the five settings and nothing else", () => {
+    const read = new Set<string | symbol>();
     const env = new Proxy({ ...base } as NodeJS.ProcessEnv, {
       get(target, name) {
-        if (name === "DATABASE_URL") throw new Error("DATABASE_URL was read");
+        read.add(name);
         return Reflect.get(target, name);
       },
     });
-    expect(() => loadConfig(env)).not.toThrow();
+    loadConfig(env);
+    expect([...read].sort()).toEqual(
+      ["PORT", "RALLY_ADMIN_TOKEN", "RALLY_COURTS_PATH", "RALLY_DB_PATH", "RALLY_NOW"],
+    );
   });
 });
 

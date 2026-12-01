@@ -31,7 +31,6 @@ test(
     const server = await startServer({
       RALLY_DB_PATH: temp.dbPath,
       RALLY_COURTS_PATH: undefined,
-      DATABASE_URL: "postgres://should-be-removed",
     });
     try {
       const response = await fetch(`${server.baseUrl}/courts`);
