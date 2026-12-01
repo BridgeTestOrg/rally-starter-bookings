@@ -49,7 +49,7 @@ export function buildApp(config: AppOptions): FastifyInstance {
 
     app.register(import("./routes/availability.ts"));
 
-    // RBK-4 bookings: app.register(bookingRoutes);
+    app.register(import("./routes/bookings.ts"));
 
     app.register(reportRoutes);
 

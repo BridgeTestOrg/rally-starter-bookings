@@ -121,7 +121,62 @@ Errors:
 
 ## Bookings
 
-Documented when this endpoint ships.
+Both write endpoints need `Authorization: Bearer <RALLY_ADMIN_TOKEN>`. Without a matching token they return `401 { "error": "unauthorized" }` with `WWW-Authenticate: Bearer`, before the body is read and without changing anything. When `RALLY_ADMIN_TOKEN` is not set, every write is rejected.
+
+### Book a slot
+
+`POST /bookings` with an `Idempotency-Key` header and a JSON body:
+
+```json
+{ "courtId": "northridge-park", "slotStartUtc": "2026-03-10T15:00:00Z", "name": "Sam Lee", "email": "sam@example.com" }
+```
+
+- `courtId`: string, 1–100 characters.
+- `slotStartUtc`: an RFC 3339 instant with an offset, `YYYY-MM-DDTHH:MM:SS[.fraction](Z|±HH:MM)`, that is a real calendar date and time (`2026-02-30T10:00:00Z` is rejected). Any offset may be used: `2026-03-10T09:00:00-06:00` is the same slot as `2026-03-10T15:00:00Z`.
+- `name`: string, up to 200 characters, with at least one non-space character.
+- `email`: string, up to 254 characters, shaped like `local@domain.tld`.
+- Values must be strings (no type coercion). Unknown fields are ignored. `name` and `email` are stored exactly as sent.
+
+Success is `201`:
+
+```json
+{ "bookingId": "6f1c…", "courtId": "northridge-park", "slotStartUtc": "2026-03-10T15:00:00Z", "status": "active" }
+```
+
+`bookingId` is a UUID and `slotStartUtc` is always the canonical `YYYY-MM-DDTHH:MM:SSZ` form.
+
+### Idempotency
+
+- `Idempotency-Key` must be sent exactly once, with a value of 1–200 visible ASCII characters (`!` to `~`; no spaces). A comma is an ordinary character, so `a,b` is one key.
+- Two requests are the same when they name the same court, the same instant (after applying the offset), and the same `name` and `email`. Key order, whitespace and unknown fields do not matter.
+- The first request with a new key is decided and its status code and exact response body are stored in the database. Repeating the key with the same request returns that stored response again, byte for byte, and creates nothing, even after the API restarts and even if the slot has changed since.
+- Reusing a key with a different request returns `409 { "error": "idempotency_key_conflict" }` and stores nothing.
+- These outcomes use up a key: `201`, `409 slot_unavailable`, `422 invalid_slot` and `422 slot_in_past`. These do not, so the key can be sent again: `400`, `401`, `409 idempotency_key_conflict` and `500`.
+- After a booking is cancelled, booking the slot again needs a **new** key. The old key still replays its original `201` body (with `"status": "active"`) and creates nothing.
+
+When two requests race for one slot, exactly one gets `201` and the other gets `409 slot_unavailable`, even across server processes sharing the database file.
+
+### Cancel a booking
+
+`POST /bookings/{bookingId}/cancel`. The body is optional: no body, `{}`, and an empty body sent as `application/json` all work, and fields in a JSON body are ignored.
+
+Success is `200 { "bookingId": "<id>", "status": "cancelled" }`. Cancelling an already cancelled booking returns the same response and changes nothing; the booking keeps the `cancelled_at` time of its first cancel. The slot then shows as available again.
+
+### Errors
+
+| Status | Body | When |
+|---|---|---|
+| `400` | `{ "error": "missing_idempotency_key" }` | `Idempotency-Key` is missing, invalid (empty, over 200 characters, or not visible ASCII), or sent more than once. |
+| `400` | `{ "error": "invalid_body" }` | The body is not valid JSON, is not `application/json`, is too large, or breaks a field rule above. For cancel: malformed JSON or an unsupported content type. |
+| `401` | `{ "error": "unauthorized" }` | Missing or wrong bearer token (with `WWW-Authenticate: Bearer`). |
+| `404` | `{ "error": "booking_not_found" }` | Cancel: no booking has that id. |
+| `409` | `{ "error": "idempotency_key_conflict" }` | The key was already used for a different request. |
+| `409` | `{ "error": "slot_unavailable" }` | The slot already has an active booking. |
+| `422` | `{ "error": "invalid_slot" }` | Unknown court, or the instant is not exactly the start of one of the court's slots (off the hour, outside opening hours, or on a closure date). |
+| `422` | `{ "error": "slot_in_past" }` | The slot starts strictly before the current time (`RALLY_NOW` when set). A slot starting exactly now can be booked. |
+| `500` | `{ "error": "internal_error" }` | An unexpected failure, including waiting more than 5 seconds for the database write lock. Nothing is stored and the key is not used. |
+
+A `500` from a lock timeout means the database was busy; it says nothing about whether the slot is free. If a booking request fails with `500`, times out, or loses its connection, retry it with the **same key and the same body**: you get either the stored outcome of the earlier attempt or a fresh decision, and never a second booking.
 
 ## Daily report
 
