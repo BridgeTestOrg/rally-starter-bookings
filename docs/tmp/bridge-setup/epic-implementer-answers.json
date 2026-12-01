@@ -1,0 +1,13 @@
+{
+  "proposal_digest": "b033f11b50be988f7bdfcf12730ce119728f5377764ed11198f61b6bd6ec7f89",
+  "gate": "approve",
+  "dependency_install": "approve",
+  "test_command": {
+    "commands": [
+      "pnpm test"
+    ]
+  },
+  "worker_mcp_grant": [],
+  "epic_server": "none",
+  "tool_visibility": "approve"
+}
