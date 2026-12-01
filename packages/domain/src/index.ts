@@ -7,5 +7,5 @@ export * from "./time.ts";
 
 export * from "./slots.ts";
 
-// RBK-5 report export
+export * from "./report.ts";
 
